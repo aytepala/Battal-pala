@@ -81,8 +81,8 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
-    min-width: 132px;
-    max-width: 44%;
+    min-width: 126px;
+    max-width: 42%;
   }
   .hp-wrap {
     background: rgba(18, 14, 10, 0.72);
@@ -137,13 +137,17 @@
   .hud-center {
     text-align: center;
     flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
   }
   #waveBadge {
     background: rgba(18, 14, 10, 0.72);
     border: 1.5px solid rgba(217, 164, 65, 0.75);
     border-radius: 10px;
     padding: 4px 10px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.8px;
     color: #ffd77a;
@@ -151,7 +155,6 @@
     box-shadow: 0 2px 8px rgba(0,0,0,0.4);
   }
   #comboBadge {
-    margin-top: 4px;
     font-size: 13px;
     font-weight: 900;
     color: #ffdf73;
@@ -166,7 +169,7 @@
   }
   .hud-right {
     display: flex;
-    gap: 6px;
+    gap: 5px;
     pointer-events: auto;
   }
   .icon-btn {
@@ -184,6 +187,10 @@
     cursor: pointer;
     touch-action: manipulation;
     padding: 0;
+  }
+  .icon-btn.off {
+    opacity: 0.55;
+    filter: grayscale(1);
   }
   .icon-btn:active {
     transform: scale(0.92);
@@ -431,6 +438,7 @@
       </div>
 
       <div class="hud-right">
+        <button class="icon-btn" id="btnDub" type="button" aria-label="Dubbing og råb til/fra">💬</button>
         <button class="icon-btn" id="btnMute" type="button" aria-label="Lyd til/fra">🔊</button>
         <button class="icon-btn" id="btnPause" type="button" aria-label="Pause">⏸</button>
       </div>
@@ -439,11 +447,11 @@
     <!-- START SCREEN (NO UPLOAD, NO STUDIO, 100% READY!) -->
     <div id="startOverlay" class="overlay">
       <div class="title-card">
-        <div class="film-tag">1:1 Ægte Video Cutout</div>
+        <div class="film-tag">Yeşilçam · Lang Bane & Dubbing</div>
         <h1 class="game-title">BATTAL GAZI<br>KAMP</h1>
         <p class="subtitle">
-          Dig direkte fra videoen mod Battal Gazi fra begge sider.<br>
-          Brug din parade, lige slag og den fulde 1-2-3 kombo!
+          Gå frit gennem den lange dal fra borgruiner til stenbroen.<br>
+          Med klassiske råb, dubbing og din ægte 1-2-3 kombo!
         </p>
         <button id="btnStart" class="cta-btn" type="button">START KAMP</button>
         <div class="hint-row">
@@ -517,6 +525,9 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
 (function() {
   'use strict';
 
+  // --- WORLD CONFIG (LONG SIDE-SCROLLING VALLEY) ---
+  const WORLD_W = 2800; // Long valley you can walk across left <-> right!
+
   // --- DOM REFERENCES ---
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -540,6 +551,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   const btnResume = document.getElementById('btnResume');
   const btnRestartPause = document.getElementById('btnRestartPause');
   const btnRetry = document.getElementById('btnRetry');
+  const btnDub = document.getElementById('btnDub');
   const btnMute = document.getElementById('btnMute');
   const btnPause = document.getElementById('btnPause');
 
@@ -553,16 +565,12 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   // --- LOAD BAKED IMAGES ---
   const playerImgs = {};
   let battalImg = null;
-  let assetsReady = false;
   let loadedCount = 0;
   const playerKeys = Object.keys(BAKED.player);
   const totalAssets = playerKeys.length + 1;
 
   function onAssetLoad() {
     loadedCount++;
-    if (loadedCount >= totalAssets) {
-      assetsReady = true;
-    }
   }
   for (const k of playerKeys) {
     const img = new Image();
@@ -579,9 +587,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   // Offscreen canvas for crisp non-box hit-flash tinting
   const flashCanvas = document.createElement('canvas');
   const flashCtx = flashCanvas.getContext('2d');
-  // Offscreen pre-rendered Anatolian hillside background
-  const bgCanvas = document.createElement('canvas');
-  const bgCtx = bgCanvas.getContext('2d');
   // Subtle film grain tile
   const grainCanvas = document.createElement('canvas');
   grainCanvas.width = 160;
@@ -612,10 +617,25 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     }
   }
 
-  // --- WEB AUDIO FOLEY ENGINE ---
+  // --- WEB AUDIO FOLEY + CLASSIC YEŞİLÇAM DUBBING ENGINE ---
   let audioCtx = null;
   let muted = false;
+  let dubEnabled = true;
   let noiseBuf = null;
+  let lastSpeakTime = 0;
+  let trVoice = null;
+
+  function loadTurkishVoice() {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      trVoice = voices.find(v => (v.lang || '').toLowerCase().startsWith('tr')) || null;
+    } catch (e) {}
+  }
+  if ('speechSynthesis' in window) {
+    loadTurkishVoice();
+    try { window.speechSynthesis.onvoiceschanged = loadTurkishVoice; } catch (e) {}
+  }
 
   function initAudio() {
     if (muted) return;
@@ -624,7 +644,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       if (!AC) return;
       if (!audioCtx) {
         audioCtx = new AC();
-        // Create 0.6s noise buffer for slaps, whooshes & footsteps
         const sr = audioCtx.sampleRate;
         noiseBuf = audioCtx.createBuffer(1, Math.floor(sr * 0.6), sr);
         const ch = noiseBuf.getChannelData(0);
@@ -632,6 +651,89 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       }
       if (audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  // Classic retro film-shout formant synth fallback (guarantees punchy voice-like energy on iOS!)
+  function playRetroShout(kind = 'hero') {
+    if (muted || !audioCtx) return;
+    try {
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const filt = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      filt.type = 'bandpass';
+      filt.Q.value = 3.2;
+
+      if (kind === 'hero') {
+        osc.frequency.setValueAtTime(195, t);
+        osc.frequency.exponentialRampToValueAtTime(310, t + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(145, t + 0.22);
+        filt.frequency.setValueAtTime(920, t);
+        filt.frequency.linearRampToValueAtTime(1450, t + 0.09);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(filt).connect(g).connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.26);
+      } else if (kind === 'boss') {
+        osc.frequency.setValueAtTime(115, t);
+        osc.frequency.exponentialRampToValueAtTime(72, t + 0.36);
+        filt.frequency.setValueAtTime(620, t);
+        filt.frequency.linearRampToValueAtTime(420, t + 0.32);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.22, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        osc.connect(filt).connect(g).connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.4);
+      } else if (kind === 'ko') {
+        osc.frequency.setValueAtTime(280, t);
+        osc.frequency.exponentialRampToValueAtTime(95, t + 0.32);
+        filt.frequency.setValueAtTime(1150, t);
+        filt.frequency.linearRampToValueAtTime(480, t + 0.3);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.15, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(filt).connect(g).connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.36);
+      } else {
+        // enemy shout
+        osc.frequency.setValueAtTime(165, t);
+        osc.frequency.exponentialRampToValueAtTime(125, t + 0.2);
+        filt.frequency.setValueAtTime(760, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.12, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(filt).connect(g).connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.24);
+      }
+    } catch (e) {}
+  }
+
+  function speakDub(text, opts = {}) {
+    if (!dubEnabled || muted) return;
+    const now = performance.now();
+    // Prevent overlapping spam
+    if (now - lastSpeakTime < (opts.minGap || 520)) return;
+    lastSpeakTime = now;
+
+    playRetroShout(opts.kind || 'hero');
+
+    try {
+      if ('speechSynthesis' in window) {
+        const clean = text.replace(/[!?.·]/g, '').trim();
+        const u = new SpeechSynthesisUtterance(clean);
+        if (trVoice) u.voice = trVoice;
+        u.lang = trVoice ? trVoice.lang : 'tr-TR';
+        u.rate = opts.rate || 1.18;
+        u.pitch = opts.pitch || 0.88;
+        u.volume = opts.volume || 0.85;
+        if (opts.cancel !== false) {
+          window.speechSynthesis.cancel();
+        }
+        window.speechSynthesis.speak(u);
       }
     } catch (e) {}
   }
@@ -661,7 +763,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     if (muted || !audioCtx || !noiseBuf) return;
     try {
       const t = audioCtx.currentTime;
-      // Low body thud
       const osc = audioCtx.createOscillator();
       osc.type = 'triangle';
       const base = power >= 1.5 ? 115 : 145;
@@ -674,7 +775,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       osc.start(t);
       osc.stop(t + 0.18 * power);
 
-      // Classic Yeşilçam sharp cinema slap crack!
       const src = audioCtx.createBufferSource();
       src.buffer = noiseBuf;
       const f = audioCtx.createBiquadFilter();
@@ -774,10 +874,59 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     } catch (e) {}
   }
 
-  // --- LAYOUT & SIZING ---
+  // --- CLASSIC YEŞİLÇAM DUBBING LINES ---
+  const DUB_LINES = {
+    enemyEnter: ['GEL BURAYA!', 'YETER!', 'KAÇMA!', 'BURADAYIM!', 'DUR BAKALIM!'],
+    bossEnter:  ['BEN BATTAL GAZİ!', 'ŞİMDİ GÖRÜRSÜN!', 'CESARETİN VARSA GEL!'],
+    playerJab:  ['HA!', 'AL!', 'HOP!', 'AL SANA!'],
+    playerCombo:['HAYDAAA!', 'YETER ARTIK!', 'GÜÜM!'],
+    parry:      ['BOŞA GİTTİ!', 'YEMEM!', 'OLMAZ!'],
+    enemyKO:    ['AAAAH!', 'EYVAH!', 'OF BE!', 'İMDAT!'],
+    waveWin:    ['SONRAKİ GELSİN!', 'KOLAYDI!', 'TAMAMDIR!'],
+    tea:        ['OHH ÇAY!', 'SICAK ÇAY!']
+  };
+  function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+
+  // --- LAYOUT, CAMERA & WORLD PROPS ---
   let W = 800, H = 500, DPR = 1;
-  let groundY = 440;     // Bottom anchor line for mid-thigh fighters
-  let charScale = 0.72;  // Computed responsively to match arena height
+  let groundY = 440;
+  let charScale = 0.72;
+  let camX = 0; // Left edge of viewport in world coordinates [0 .. WORLD_W - W]
+
+  // Deterministic world props for clear sense of walking & scrolling!
+  const worldProps = (function buildWorldProps() {
+    let seed = 1974;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const rocks = [];
+    for (let x = 80; x < WORLD_W - 60; x += 95 + rnd() * 140) {
+      rocks.push({
+        x,
+        w: 22 + rnd() * 52,
+        h: 10 + rnd() * 24,
+        yOff: 18 + rnd() * 58,
+        shade: rnd() > 0.5 ? 1 : 0
+      });
+    }
+    const shrubs = [];
+    for (let x = 50; x < WORLD_W - 40; x += 70 + rnd() * 110) {
+      shrubs.push({
+        x,
+        rx: 12 + rnd() * 22,
+        ry: 7 + rnd() * 11,
+        yOff: 28 + rnd() * 68,
+        dark: rnd() > 0.4
+      });
+    }
+    const poles = []; // Anatolian banners / mileposts every 460px!
+    for (let x = 320; x < WORLD_W - 220; x += 460) {
+      poles.push({ x, h: 118 + rnd() * 22, flag: Math.random() > 0.35 });
+    }
+    const fgStones = []; // Close parallax foreground pebbles scrolling faster than ground!
+    for (let x = 0; x < WORLD_W + 400; x += 85 + rnd() * 110) {
+      fgStones.push({ x, w: 10 + rnd() * 22, h: 4 + rnd() * 7 });
+    }
+    return { rocks, shrubs, poles, fgStones };
+  })();
 
   function resize() {
     const rect = arenaWrap.getBoundingClientRect();
@@ -788,118 +937,20 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     canvas.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-    // Anchor fighters right behind the natural foreground hillside ridge (~8-9% above canvas bottom)
     groundY = Math.round(H * 0.935);
-    // Fighters span roughly 60-66% of arena height (bold cinematic duel framing!)
     const targetFighterH = Math.min(H * 0.64, W * 0.76);
     charScale = Math.max(0.42, Math.min(1.05, targetFighterH / 412));
 
-    buildBackground();
+    clampCamera(true);
   }
 
-  // --- PROCEDURAL 1970s ANATOLIAN LIMESTONE HILLSIDE (MATCHES BATTAL PHOTO PALETTE!) ---
-  function buildBackground() {
-    bgCanvas.width = Math.round(W * DPR);
-    bgCanvas.height = Math.round(H * DPR);
-    bgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-    // 1. Dusty warm Anatolian sky haze
-    const sky = bgCtx.createLinearGradient(0, 0, 0, H * 0.45);
-    sky.addColorStop(0, '#c8cba9');
-    sky.addColorStop(0.55, '#d6d4b3');
-    sky.addColorStop(1, '#c3be98');
-    bgCtx.fillStyle = sky;
-    bgCtx.fillRect(0, 0, W, H);
-
-    // Distant warm sun glow on upper-left (matching Battal Gazi rim lighting!)
-    const sun = bgCtx.createRadialGradient(W * 0.22, H * 0.14, 10, W * 0.22, H * 0.14, W * 0.55);
-    sun.addColorStop(0, 'rgba(255, 248, 214, 0.55)');
-    sun.addColorStop(0.5, 'rgba(230, 222, 178, 0.18)');
-    sun.addColorStop(1, 'rgba(230, 222, 178, 0)');
-    bgCtx.fillStyle = sun;
-    bgCtx.fillRect(0, 0, W, H * 0.7);
-
-    // Deterministic pseudo-random helper so hills stay steady on resize
-    let seed = 1971;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-
-    // 2. High background sunlit limestone slope (like the real cliff in input_file_0.png!)
-    const hillLayers = [
-      { base: 0.16, amp: 0.08, c1: '#bdbd99', c2: '#a4a580', scrub: 10 },
-      { base: 0.30, amp: 0.07, c1: '#c4bf99', c2: '#9a9773', scrub: 20 },
-      { base: 0.48, amp: 0.06, c1: '#b8b38c', c2: '#898664', scrub: 28 },
-      { base: 0.70, amp: 0.04, c1: '#afa881', c2: '#7a7555', scrub: 22 }
-    ];
-
-    hillLayers.forEach((layer, li) => {
-      const grad = bgCtx.createLinearGradient(0, H * layer.base, 0, H);
-      grad.addColorStop(0, layer.c1);
-      grad.addColorStop(1, layer.c2);
-      bgCtx.fillStyle = grad;
-      bgCtx.beginPath();
-      bgCtx.moveTo(0, H);
-      const steps = 22;
-      const pts = [];
-      for (let i = 0; i <= steps; i++) {
-        const x = (W / steps) * i;
-        const slope = li === 0 ? -0.05 * (i / steps) : 0;
-        const y = H * (layer.base + slope + Math.sin(i * 0.6 + li * 2.1) * layer.amp * 0.55 + (rnd() - 0.5) * layer.amp * 0.45);
-        pts.push([x, y]);
-        bgCtx.lineTo(x, y);
-      }
-      bgCtx.lineTo(W, H);
-      bgCtx.closePath();
-      bgCtx.fill();
-
-      // Rocky horizontal limestone strata lines & soft boulders
-      bgCtx.save();
-      bgCtx.clip();
-      for (let s = 0; s < 14; s++) {
-        const sx = rnd() * W;
-        const sy = H * (layer.base + 0.02 + rnd() * 0.28);
-        const sw = 30 + rnd() * 140;
-        const sh = 6 + rnd() * 20;
-        bgCtx.fillStyle = rnd() > 0.45 ? 'rgba(238, 232, 198, 0.24)' : 'rgba(92, 87, 62, 0.16)';
-        bgCtx.beginPath();
-        bgCtx.ellipse(sx, sy, sw * 0.5, sh * 0.5, (rnd() - 0.5) * 0.16, 0, Math.PI * 2);
-        bgCtx.fill();
-      }
-      // Mediterranean olive/dry grass scrub tufts
-      for (let t = 0; t < layer.scrub; t++) {
-        const tx = rnd() * W;
-        const ty = H * (layer.base + 0.015 + rnd() * 0.22);
-        const tr = 4 + rnd() * (9 + li * 3);
-        bgCtx.fillStyle = rnd() > 0.35 ? 'rgba(96, 102, 66, 0.42)' : 'rgba(72, 76, 48, 0.48)';
-        bgCtx.beginPath();
-        bgCtx.ellipse(tx, ty, tr * 1.25, tr * 0.68, (rnd() - 0.5) * 0.3, 0, Math.PI * 2);
-        bgCtx.fill();
-      }
-      bgCtx.restore();
-    });
-
-    // Subtle dusty battle plateau highlight across the fighting corridor
-    const track = bgCtx.createLinearGradient(0, groundY - H * 0.18, 0, H);
-    track.addColorStop(0, 'rgba(218, 208, 166, 0)');
-    track.addColorStop(0.55, 'rgba(195, 181, 134, 0.35)');
-    track.addColorStop(1, 'rgba(84, 72, 48, 0.65)');
-    bgCtx.fillStyle = track;
-    bgCtx.fillRect(0, groundY - H * 0.18, W, H * 0.32);
-
-    // Classic Anatolian rock outcrops along mid-ground sides
-    for (let r = 0; r < 10; r++) {
-      const side = r % 2 === 0 ? rnd() * W * 0.26 : W - rnd() * W * 0.26;
-      const ry = groundY - 20 - rnd() * 60;
-      const rw = 18 + rnd() * 42;
-      const rh = 10 + rnd() * 20;
-      bgCtx.fillStyle = 'rgba(224, 218, 182, 0.48)';
-      bgCtx.beginPath();
-      bgCtx.ellipse(side, ry, rw, rh, (rnd() - 0.5) * 0.2, 0, Math.PI * 2);
-      bgCtx.fill();
-      bgCtx.fillStyle = 'rgba(78, 72, 48, 0.32)';
-      bgCtx.beginPath();
-      bgCtx.ellipse(side + 4, ry + rh * 0.45, rw * 0.9, rh * 0.45, 0, 0, Math.PI * 2);
-      bgCtx.fill();
-    }
+  function clampCamera(instant = false) {
+    const maxCam = Math.max(0, WORLD_W - W);
+    const lead = player.dir * Math.min(90, W * 0.11);
+    const target = Math.max(0, Math.min(maxCam, player.x + lead - W * 0.5));
+    if (instant) camX = target;
+    else camX += (target - camX) * 0.12;
+    camX = Math.max(0, Math.min(maxCam, camX));
   }
 
   // --- INPUT STATE ---
@@ -910,7 +961,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   function isRightHeld() { return keys.right || touchDirs.right; }
 
   // --- GAME STATE ---
-  let mode = 'title'; // 'title' | 'play' | 'pause' | 'gameover'
+  let mode = 'title';
   let score = 0;
   let kos = 0;
   let wave = 1;
@@ -930,7 +981,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   let maxStreak = 0;
 
   const dustMotes = [];
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 32; i++) {
     dustMotes.push({
       x: Math.random(),
       y: Math.random(),
@@ -943,6 +994,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
 
   const particles = [];
   const floatTexts = [];
+  const speechBubbles = [];
   const pickups = [];
   const enemies = [];
 
@@ -967,12 +1019,12 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   ];
 
   const player = {
-    x: 400,
+    x: WORLD_W * 0.5,
     vx: 0,
-    dir: 1, // 1 = right (matches original video!), -1 = mirrored left
+    dir: 1,
     hp: 100,
     maxHp: 100,
-    state: 'idle', // 'idle' | 'walk' | 'parry' | 'jab' | 'combo' | 'hurt' | 'victory'
+    state: 'idle',
     frame: 'idle',
     seq: null,
     seqIdx: 0,
@@ -990,6 +1042,21 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   };
 
   // --- HELPER FUNCTIONS ---
+  function addSpeechBubble(worldX, yOffset, text, style = 'enemy', dur = 1.35, target = null) {
+    if (!dubEnabled) return;
+    // Keep max 3 bubbles on screen so it stays clean
+    if (speechBubbles.length >= 3) speechBubbles.shift();
+    speechBubbles.push({
+      x: worldX,
+      yOff: yOffset,
+      text,
+      style, // 'hero' | 'enemy' | 'boss' | 'gold'
+      life: dur,
+      maxLife: dur,
+      target
+    });
+  }
+
   function spawnDustBurst(x, y, count = 8, dir = 0) {
     for (let i = 0; i < count; i++) {
       particles.push({
@@ -1007,7 +1074,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   }
 
   function spawnHitSparks(x, y, count = 12, gold = false) {
-    // Bold cinema impact flash ring
     particles.push({
       type: 'ring',
       x, y, r: 10, maxR: gold ? 68 : 48,
@@ -1067,7 +1133,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     shakeMag = 0;
     flashScreenAlpha = 0;
 
-    player.x = W * 0.5;
+    player.x = WORLD_W * 0.5;
     player.vx = 0;
     player.dir = 1;
     player.hp = player.maxHp;
@@ -1083,7 +1149,10 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     enemies.length = 0;
     particles.length = 0;
     floatTexts.length = 0;
+    speechBubbles.length = 0;
     pickups.length = 0;
+
+    clampCamera(true);
 
     startOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
@@ -1097,12 +1166,11 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     wave = n;
     const isBossWave = n % 3 === 0;
     waveRemaining = 3 + n * 2;
-    spawnTimer = 0.65;
+    spawnTimer = 0.55;
     waveBannerText = isBossWave ? `BØLGE ${n} — STOR BATTAL!` : `BØLGE ${n}`;
     waveBannerTimer = 1.9;
     playWaveDrum(isBossWave);
     if (isBossWave) {
-      // Spawn boss fairly quickly with a dramatic drum!
       setTimeout(() => {
         if (mode === 'play' && wave === n) spawnEnemy(Math.random() > 0.5 ? 1 : -1, 'boss');
       }, 900);
@@ -1111,7 +1179,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   }
 
   function spawnEnemy(side, forcedType = null) {
-    // side: 1 = from right (moves left), -1 = from left (moves right)
     const fromRight = side >= 0;
     let type = forcedType;
     if (!type) {
@@ -1121,19 +1188,25 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     const isBoss = type === 'boss';
     const isFast = type === 'fast';
     const hpBase = isBoss ? (125 + wave * 24) : (isFast ? (38 + wave * 4) : (52 + wave * 6));
-    const speedBase = isBoss ? 86 : (isFast ? 156 : 112);
+    const speedBase = isBoss ? 92 : (isFast ? 168 : 122);
 
-    enemies.push({
+    // Spawn just outside the current camera view, clamped safely inside the long valley!
+    let sx = fromRight ? (camX + W + 90) : (camX - 90);
+    if (sx > WORLD_W - 60) sx = camX - 90;
+    if (sx < 60) sx = camX + W + 90;
+    sx = Math.max(60, Math.min(WORLD_W - 60, sx));
+
+    const enemy = {
       type,
-      x: fromRight ? W + 95 : -95,
-      dir: fromRight ? -1 : 1, // facing toward player!
+      x: sx,
+      dir: sx > player.x ? -1 : 1,
       vx: 0,
       hp: hpBase,
       maxHp: hpBase,
       scale: isBoss ? 1.2 : (isFast ? 0.94 : 1.0),
       speed: speedBase + Math.min(45, wave * 5),
       dmg: isBoss ? 18 : (isFast ? 9 : 12),
-      state: 'enter', // 'enter' | 'approach' | 'windup' | 'attack' | 'recover' | 'stagger' | 'ko'
+      state: 'enter',
       timer: 0,
       warnTimer: 0.7,
       atkDidHit: false,
@@ -1141,8 +1214,10 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       bobPhase: Math.random() * 6.28,
       rot: 0,
       vy: 0,
-      yOff: 0
-    });
+      yOff: 0,
+      didShoutEnter: false
+    };
+    enemies.push(enemy);
   }
 
   // --- PLAYER ACTIONS ---
@@ -1155,6 +1230,15 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     player.frame = seq[0].frame;
     if (seq[0].step) player.vx = player.dir * seq[0].step * 8;
     playWhoosh(type === 'combo' ? 880 : 720, type === 'combo' ? 0.11 : 0.08);
+    if (type === 'combo') {
+      const line = pick(DUB_LINES.playerCombo);
+      addSpeechBubble(player.x, 380 * charScale, line, 'gold', 1.05, player);
+      speakDub(line, { kind: 'hero', rate: 1.22, pitch: 0.9, minGap: 350 });
+    } else if (Math.random() < 0.55) {
+      const line = pick(DUB_LINES.playerJab);
+      addSpeechBubble(player.x, 375 * charScale, line, 'hero', 0.65, player);
+      speakDub(line, { kind: 'hero', rate: 1.3, pitch: 0.95, minGap: 580 });
+    }
   }
 
   function triggerParry(active) {
@@ -1178,7 +1262,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     if (mode !== 'play') return;
     initAudio();
     if (player.state === 'hurt' || player.state === 'combo') return;
-    // Allow snappy re-jab during late retract!
     if (player.state === 'jab' && player.seqIdx < 2) return;
     autoFaceNearestIfClose();
     startSeq('jab', JAB_SEQ);
@@ -1189,7 +1272,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     initAudio();
     if (player.state === 'hurt' || player.state === 'combo') return;
     if (player.comboCd > 0.02) {
-      // Fallback to quick jab if combo cooling down!
       triggerJab();
       return;
     }
@@ -1218,7 +1300,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     for (const e of enemies) {
       if (e.state === 'ko') continue;
       const dx = (e.x - player.x) * player.dir;
-      // Hit slightly behind close overlap too so brawling feels super crisp
       if (dx >= -35 * charScale && dx <= reachPx + bodyHalfW * e.scale) {
         const isCounter = e.state === 'stagger' || e.state === 'windup';
         const dmg = Math.round(hitSpec.dmg * (isCounter ? 1.5 : 1.0));
@@ -1267,13 +1348,15 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     kos++;
     score += e.type === 'boss' ? 350 : (e.type === 'fast' ? 120 : 100);
     addFloatText(e.x, groundY - 290 * charScale, e.type === 'boss' ? 'BOSS K.O.!' : 'K.O.!', '#ffd86b', e.type === 'boss' ? 28 : 22);
+    const koLine = pick(DUB_LINES.enemyKO);
+    addSpeechBubble(e.x, 330 * charScale * e.scale, koLine, e.type === 'boss' ? 'boss' : 'enemy', 1.1, null);
+    speakDub(koLine, { kind: 'ko', rate: 1.05, pitch: 0.72, minGap: 320 });
     spawnDustBurst(e.x, groundY - 30, 14, pushDir);
-    // Chance to drop glowing Turkish tea glass (ince belli ÇAY!)
     if (e.type === 'boss' || (player.hp < 85 && Math.random() < 0.28)) {
       pickups.push({
-        x: Math.max(55, Math.min(W - 55, e.x)),
+        x: Math.max(85, Math.min(WORLD_W - 85, e.x)),
         y: groundY - 120 * charScale,
-        life: 8.5,
+        life: 10.0,
         bob: 0
       });
     }
@@ -1291,8 +1374,10 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         flashScreenAlpha = 0.22;
         spawnHitSparks(player.x + player.dir * 65 * charScale, groundY - 230 * charScale, 16, true);
         addFloatText(player.x, groundY - 320 * charScale, 'PERFEKT PARADE!', '#ffd86b', 22);
+        const pLine = pick(DUB_LINES.parry);
+        addSpeechBubble(player.x, 390 * charScale, pLine, 'gold', 1.05, player);
+        speakDub(pLine, { kind: 'hero', rate: 1.25, pitch: 1.0, minGap: 300 });
         score += 50;
-        // Stagger attacking enemy!
         for (const e of enemies) {
           if (e.state === 'attack' || e.state === 'windup') {
             if (Math.abs(e.x - player.x) < 250 * charScale) {
@@ -1347,7 +1432,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   function update(dt) {
     time += dt;
 
-    // Gentle sunlit dust motes always float
     for (const m of dustMotes) {
       m.x += m.vx * dt;
       m.y += m.vy * dt + Math.sin(time * 0.8 + m.x * 8) * 0.002 * dt;
@@ -1375,9 +1459,8 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     if (player.invulnTimer > 0) player.invulnTimer -= dt;
     if (player.hitFlash > 0) player.hitFlash -= dt;
 
-    // Player state machine
     const moveDir = (isRightHeld() ? 1 : 0) - (isLeftHeld() ? 1 : 0);
-    const moveSpeed = Math.max(220, Math.min(340, W * 0.42));
+    const moveSpeed = Math.max(255, Math.min(390, 325));
 
     if (player.state === 'hurt') {
       player.hurtTimer -= dt;
@@ -1422,16 +1505,14 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         player.frame = 'idle';
       }
     } else {
-      // Idle / Walk
       if (moveDir !== 0) {
         player.state = 'walk';
         player.dir = moveDir;
         player.vx = moveDir * moveSpeed;
-        player.walkBobPhase += dt * 13;
-        // Toggle realistic boxer guard shuffle using REAL video frames!
+        player.walkBobPhase += dt * 13.5;
         player.frame = Math.sin(player.walkBobPhase) > 0.25 ? 'guard' : 'raise';
         player.dustTick += dt;
-        if (player.dustTick > 0.14) {
+        if (player.dustTick > 0.12) {
           player.dustTick = 0;
           spawnDustBurst(player.x - moveDir * 24 * charScale, groundY - 6, 2, -moveDir * 0.4);
         }
@@ -1443,8 +1524,11 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     }
 
     player.x += player.vx * dt;
-    const padX = Math.max(46, 56 * charScale);
-    player.x = Math.max(padX, Math.min(W - padX, player.x));
+    const padX = Math.max(52, 62 * charScale);
+    player.x = Math.max(padX, Math.min(WORLD_W - padX, player.x));
+
+    // Smooth camera follow!
+    clampCamera(false);
 
     // Wave spawning
     const aliveCount = enemies.filter(e => e.state !== 'ko').length;
@@ -1457,11 +1541,13 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         spawnTimer = Math.max(0.85, 2.0 - wave * 0.14);
       }
     } else if (waveRemaining <= 0 && aliveCount === 0 && enemies.length === 0) {
-      // Wave cleared -> Player flashes proud SMILE from the video!
       player.state = 'victory';
       player.frame = 'smile';
       player.victoryTimer = 1.65;
       addFloatText(player.x, groundY - 315 * charScale, 'FLOT KAMP!', '#ffd86b', 24);
+      const wLine = pick(DUB_LINES.waveWin);
+      addSpeechBubble(player.x, 388 * charScale, wLine, 'gold', 1.6, player);
+      speakDub(wLine, { kind: 'hero', rate: 1.15, pitch: 0.96, minGap: 250 });
       beginWave(wave + 1);
     }
 
@@ -1471,6 +1557,20 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       const e = enemies[i];
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.warnTimer > 0) e.warnTimer -= dt;
+
+      // Shout classic Yeşilçam line when first entering the camera frame!
+      if (!e.didShoutEnter && e.x > camX + 45 && e.x < camX + W - 45) {
+        e.didShoutEnter = true;
+        if (e.type === 'boss') {
+          const bLine = pick(DUB_LINES.bossEnter);
+          addSpeechBubble(e.x, 385 * charScale * e.scale, bLine, 'boss', 1.75, e);
+          speakDub(bLine, { kind: 'boss', rate: 0.95, pitch: 0.65, minGap: 200 });
+        } else if (Math.random() < 0.65) {
+          const eLine = pick(DUB_LINES.enemyEnter);
+          addSpeechBubble(e.x, 372 * charScale * e.scale, eLine, 'enemy', 1.25, e);
+          speakDub(eLine, { kind: 'enemy', rate: 1.15, pitch: 0.78, minGap: 900 });
+        }
+      }
 
       if (e.state === 'ko') {
         e.timer -= dt;
@@ -1491,9 +1591,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         e.timer -= dt;
         e.x += e.vx * dt;
         e.vx *= Math.pow(0.05, dt);
-        if (e.timer <= 0) {
-          e.state = 'approach';
-        }
+        if (e.timer <= 0) e.state = 'approach';
       } else if (e.state === 'windup') {
         e.dir = facing;
         e.timer -= dt;
@@ -1522,20 +1620,19 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         e.vx *= Math.pow(0.04, dt);
         if (e.timer <= 0) e.state = 'approach';
       } else {
-        // enter / approach
         e.dir = facing;
-        if (e.x > 40 && e.x < W - 40) e.state = 'approach';
+        if (e.x > camX + 40 && e.x < camX + W - 40) e.state = 'approach';
         if (dist > atkRange * 0.95) {
           e.x += e.dir * e.speed * dt;
           e.bobPhase += dt * (e.type === 'fast' ? 12 : 8.5);
         } else {
-          // Stop & telegraph punch!
           e.state = 'windup';
           e.timer = e.type === 'fast' ? 0.42 : (e.type === 'boss' ? 0.62 : 0.52);
         }
       }
 
-      // Soft separation between living enemies so they don't fully stack
+      e.x = Math.max(40, Math.min(WORLD_W - 40, e.x));
+
       for (let j = i - 1; j >= 0; j--) {
         const o = enemies[j];
         if (o.state === 'ko') continue;
@@ -1549,7 +1646,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       }
     }
 
-    // Update pickups (Turkish ÇAY glass!)
+    // Update pickups
     for (let i = pickups.length - 1; i >= 0; i--) {
       const p = pickups[i];
       p.life -= dt;
@@ -1558,6 +1655,9 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         player.hp = Math.min(player.maxHp, player.hp + 25);
         playTeaChime();
         addFloatText(p.x, p.y - 30, '+25 ÇAY!', '#ffd86b', 20);
+        const tLine = pick(DUB_LINES.tea);
+        addSpeechBubble(player.x, 380 * charScale, tLine, 'gold', 1.0, player);
+        speakDub(tLine, { kind: 'hero', rate: 1.1, pitch: 1.05, minGap: 300 });
         pickups.splice(i, 1);
       } else if (p.life <= 0) {
         pickups.splice(i, 1);
@@ -1593,7 +1693,161 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       if (f.life <= 0) floatTexts.splice(i, 1);
     }
 
+    // Update dubbing speech bubbles
+    for (let i = speechBubbles.length - 1; i >= 0; i--) {
+      const b = speechBubbles[i];
+      b.life -= dt;
+      if (b.target) b.x = b.target.x;
+      if (b.life <= 0) speechBubbles.splice(i, 1);
+    }
+
     updateHUD();
+  }
+
+  // --- PARALLAX ANATOLIAN VALLEY RENDERING ---
+  function drawParallaxBackground() {
+    // 1. Dusty warm Anatolian sky haze
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+    sky.addColorStop(0, '#c8cba9');
+    sky.addColorStop(0.55, '#d6d4b3');
+    sky.addColorStop(1, '#c3be98');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Distant warm sun glow (subtle slow parallax!)
+    const sunX = W * 0.35 - camX * 0.04;
+    const sun = ctx.createRadialGradient(sunX, H * 0.14, 10, sunX, H * 0.14, W * 0.55);
+    sun.addColorStop(0, 'rgba(255, 248, 214, 0.58)');
+    sun.addColorStop(0.5, 'rgba(230, 222, 178, 0.18)');
+    sun.addColorStop(1, 'rgba(230, 222, 178, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, W, H * 0.7);
+
+    // 2. Multi-layer parallax hills (moves noticeably as you walk left & right!)
+    const layers = [
+      { speed: 0.14, base: 0.19, amp: 0.075, freq: 0.0022, c1: '#bcbca0', c2: '#a0a17d', phase: 0.4 },
+      { speed: 0.28, base: 0.33, amp: 0.068, freq: 0.0031, c1: '#c4bf99', c2: '#9a9773', phase: 1.8 },
+      { speed: 0.48, base: 0.49, amp: 0.056, freq: 0.0044, c1: '#b8b38c', c2: '#898664', phase: 3.1 },
+      { speed: 0.72, base: 0.69, amp: 0.036, freq: 0.0062, c1: '#afa881', c2: '#7a7555', phase: 4.5 }
+    ];
+
+    layers.forEach((l, li) => {
+      const grad = ctx.createLinearGradient(0, H * l.base, 0, H);
+      grad.addColorStop(0, l.c1);
+      grad.addColorStop(1, l.c2);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      const step = 36;
+      for (let sx = -step; sx <= W + step; sx += step) {
+        const wx = sx + camX * l.speed;
+        const y = H * (l.base + Math.sin(wx * l.freq + l.phase) * l.amp + Math.sin(wx * l.freq * 2.1 + li) * l.amp * 0.35);
+        ctx.lineTo(sx, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Distant castle silhouette on layer 1 (left valley landmark!)
+      if (li === 0) {
+        const castleX = 240 - camX * l.speed;
+        const castleY = H * 0.22;
+        if (castleX > -220 && castleX < W + 220) {
+          ctx.fillStyle = 'rgba(116, 114, 92, 0.55)';
+          ctx.fillRect(castleX, castleY - 46, 36, 62);
+          ctx.fillRect(castleX + 36, castleY - 26, 72, 42);
+          ctx.fillRect(castleX + 108, castleY - 54, 40, 70);
+          // Battlements
+          for (let b = 0; b < 4; b++) ctx.fillRect(castleX + b * 10, castleY - 54, 6, 8);
+          for (let b = 0; b < 4; b++) ctx.fillRect(castleX + 108 + b * 11, castleY - 62, 6, 8);
+        }
+        // Distant stone arch / bridge on right valley landmark!
+        const archX = 1120 - camX * l.speed;
+        const archY = H * 0.29;
+        if (archX > -260 && archX < W + 260) {
+          ctx.fillStyle = 'rgba(110, 108, 86, 0.48)';
+          ctx.fillRect(archX, archY - 20, 190, 16);
+          ctx.fillRect(archX + 8, archY - 4, 24, 48);
+          ctx.fillRect(archX + 82, archY - 4, 24, 48);
+          ctx.fillRect(archX + 156, archY - 4, 24, 48);
+        }
+      }
+    });
+
+    // Dusty battle road highlight
+    const track = ctx.createLinearGradient(0, groundY - H * 0.18, 0, H);
+    track.addColorStop(0, 'rgba(218, 208, 166, 0)');
+    track.addColorStop(0.55, 'rgba(195, 181, 134, 0.35)');
+    track.addColorStop(1, 'rgba(84, 72, 48, 0.65)');
+    ctx.fillStyle = track;
+    ctx.fillRect(0, groundY - H * 0.18, W, H * 0.32);
+
+    // 3. World-anchored props (scroll 1:1 with player ground!)
+    ctx.save();
+    ctx.translate(-camX, 0);
+
+    // Wooden banner poles / mileposts every 460px
+    for (const p of worldProps.poles) {
+      if (p.x < camX - 80 || p.x > camX + W + 80) continue;
+      ctx.fillStyle = '#5c462b';
+      ctx.fillRect(p.x - 3, groundY - p.h, 6, p.h);
+      ctx.fillStyle = '#3b2b18';
+      ctx.fillRect(p.x - 3, groundY - p.h, 2, p.h);
+      if (p.flag) {
+        const waveOff = Math.sin(time * 4.2 + p.x * 0.03) * 5;
+        ctx.fillStyle = '#a82a24';
+        ctx.beginPath();
+        ctx.moveTo(p.x + 3, groundY - p.h + 4);
+        ctx.quadraticCurveTo(p.x + 26, groundY - p.h + 8 + waveOff, p.x + 48, groundY - p.h + 15 + waveOff * 0.8);
+        ctx.lineTo(p.x + 3, groundY - p.h + 30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e6c26b';
+        ctx.beginPath();
+        ctx.arc(p.x + 17, groundY - p.h + 17 + waveOff * 0.25, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Limestone boulders
+    for (const r of worldProps.rocks) {
+      if (r.x < camX - r.w - 40 || r.x > camX + W + r.w + 40) continue;
+      const ry = groundY - r.yOff;
+      ctx.fillStyle = r.shade ? 'rgba(224, 218, 182, 0.56)' : 'rgba(202, 194, 156, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(r.x, ry, r.w, r.h, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(78, 72, 48, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(r.x + 4, ry + r.h * 0.42, r.w * 0.9, r.h * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Olive / dry grass scrub tufts
+    for (const s of worldProps.shrubs) {
+      if (s.x < camX - s.rx - 30 || s.x > camX + W + s.rx + 30) continue;
+      const sy = groundY - s.yOff;
+      ctx.fillStyle = s.dark ? 'rgba(74, 80, 48, 0.58)' : 'rgba(98, 104, 66, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(s.x, sy, s.rx, s.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // World edge boundary stone walls
+    if (camX < 120) {
+      ctx.fillStyle = '#6f6548';
+      ctx.fillRect(0, groundY - 120, 26, 140);
+      ctx.fillStyle = '#8b7f5d';
+      ctx.fillRect(0, groundY - 126, 32, 10);
+    }
+    if (camX + W > WORLD_W - 120) {
+      ctx.fillStyle = '#6f6548';
+      ctx.fillRect(WORLD_W - 26, groundY - 120, 26, 140);
+      ctx.fillStyle = '#8b7f5d';
+      ctx.fillRect(WORLD_W - 32, groundY - 126, 32, 10);
+    }
+
+    ctx.restore();
   }
 
   // --- DRAW HELPERS ---
@@ -1640,10 +1894,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     ctx.translate(x, y + bobY);
     ctx.rotate(tiltRad);
     ctx.scale(dir, 1);
-
-    // Subtle Anatolian sunlight grading so indoor hoodie matches outdoor hillside!
     ctx.drawImage(img, -ax, -ay, sw, sh);
-    // Warm sunlit rim tint at very low alpha (keeps 100% real pixels, adds natural film cohesion)
     drawTintedSprite(img, -ax, -ay, sw, sh, 'rgba(232, 206, 148, 0.14)', 1);
     if (flashAlpha > 0) {
       drawTintedSprite(img, -ax, -ay, sw, sh, 'rgba(255, 65, 50, 0.72)', flashAlpha);
@@ -1664,7 +1915,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       ? e.rot
       : (isWindup ? -e.dir * 0.14 : (isAttack ? e.dir * 0.18 : (isStagger ? -e.dir * 0.16 : 0)));
 
-    // Battal Gazi original photo faces slightly left (-1). Mirror only when coming from left (dir=+1)!
     const drawFlipX = e.dir === 1 ? -1 : 1;
 
     if (e.state !== 'ko') {
@@ -1676,7 +1926,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     ctx.rotate(tilt);
     ctx.scale(drawFlipX, 1);
 
-    // Subtle telegraph glow on windup so player can time PERFEKT PARADE!
     if (isWindup) {
       ctx.shadowColor = e.type === 'boss' ? '#ff3a2d' : '#ffcf5c';
       ctx.shadowBlur = 22;
@@ -1695,7 +1944,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     }
 
     if (isWindup) {
-      // Crisp bright pulse telegraph before strike
       drawTintedSprite(battalImg, -sw * 0.5, -sh, sw, sh, 'rgba(255, 215, 110, 0.35)', 0.65);
     }
     if (e.hitFlash > 0) {
@@ -1703,7 +1951,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     }
     ctx.restore();
 
-    // Small overhead HP bar (only when damaged or Boss!)
     if (e.state !== 'ko' && (e.hp < e.maxHp || e.type === 'boss')) {
       const bw = (e.type === 'boss' ? 92 : 60) * sc;
       const bh = e.type === 'boss' ? 8 : 5;
@@ -1715,7 +1962,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), bh);
     }
 
-    // Windup exclamation indicator right beside Battal's fist!
     if (isWindup) {
       ctx.save();
       ctx.font = `900 ${Math.round(24 * sc)}px -apple-system, sans-serif`;
@@ -1723,10 +1969,8 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       ctx.fillStyle = '#ffe072';
       ctx.strokeStyle = '#4f120b';
       ctx.lineWidth = 4;
-      const ex = e.x;
-      const ey = groundY - sh - 24;
-      ctx.strokeText('!', ex, ey);
-      ctx.fillText('!', ex, ey);
+      ctx.strokeText('!', e.x, groundY - sh - 24);
+      ctx.fillText('!', e.x, groundY - sh - 24);
       ctx.restore();
     }
   }
@@ -1735,17 +1979,14 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     const py = p.y + Math.sin(p.bob) * 6;
     ctx.save();
     ctx.translate(p.x, py);
-    // Glow
     const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
     g.addColorStop(0, 'rgba(255, 224, 120, 0.72)');
     g.addColorStop(1, 'rgba(255, 224, 120, 0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill();
 
-    // Small saucer
     ctx.fillStyle = '#f2ece1';
     ctx.beginPath(); ctx.ellipse(0, 14, 15, 4, 0, 0, Math.PI * 2); ctx.fill();
-    // Classic Turkish tulip glass ("ince belli")
     ctx.fillStyle = '#8b2410';
     ctx.beginPath();
     ctx.moveTo(-8, -11);
@@ -1764,8 +2005,55 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     ctx.restore();
   }
 
+  function drawSpeechBubble(b) {
+    const alpha = Math.min(1, (b.life / b.maxLife) * 2.8);
+    const rise = (1 - b.life / b.maxLife) * 14;
+    const screenX = Math.max(76, Math.min(W - 76, b.x - camX));
+    const screenY = Math.max(66, groundY - b.yOff - rise);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = b.style === 'gold' || b.style === 'boss'
+      ? '900 13px -apple-system, sans-serif'
+      : '800 12px -apple-system, sans-serif';
+    const tw = ctx.measureText(b.text).width;
+    const padX = 10, padY = 6;
+    const bw = tw + padX * 2;
+    const bh = 25;
+    const bx = screenX - bw * 0.5;
+    const by = screenY - bh;
+
+    let bg = '#fff7e2', border = '#2f1d0e', fg = '#241409';
+    if (b.style === 'boss') { bg = '#8f1d18'; border = '#ffd86b'; fg = '#fff7df'; }
+    else if (b.style === 'gold') { bg = '#ffd86b'; border = '#571f0e'; fg = '#2c1106'; }
+    else if (b.style === 'hero') { bg = '#1e2730'; border = '#f2e4c2'; fg = '#fffaf0'; }
+
+    // Rounded speech box
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pointer tail
+    ctx.beginPath();
+    ctx.moveTo(screenX - 5, by + bh - 1);
+    ctx.lineTo(screenX, by + bh + 6);
+    ctx.lineTo(screenX + 5, by + bh - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(b.text, screenX, by + bh * 0.5 + 0.5);
+    ctx.restore();
+  }
+
   function drawForegroundRidge() {
-    // Low foreground rocky dusty rim that naturally anchors BOTH mid-thigh real photo cutouts!
     const grad = ctx.createLinearGradient(0, groundY - 12, 0, H);
     grad.addColorStop(0, 'rgba(138, 128, 92, 0)');
     grad.addColorStop(0.28, 'rgba(116, 106, 74, 0.65)');
@@ -1774,17 +2062,72 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     ctx.fillStyle = grad;
     ctx.fillRect(0, groundY - 12, W, H - groundY + 16);
 
-    // Subtle limestone pebbles/crest ridge
+    // Faster parallax crest & stones so scrolling feels vivid!
     ctx.fillStyle = 'rgba(166, 154, 114, 0.25)';
     ctx.beginPath();
     ctx.moveTo(0, H);
     ctx.lineTo(0, groundY + 2);
-    for (let x = 0; x <= W; x += 64) {
-      ctx.lineTo(x, groundY + Math.sin(x * 0.04) * 3.5);
+    for (let x = 0; x <= W + 40; x += 48) {
+      const wx = x + camX * 1.1;
+      ctx.lineTo(x, groundY + Math.sin(wx * 0.032) * 3.5);
     }
     ctx.lineTo(W, H);
     ctx.closePath();
     ctx.fill();
+
+    // Foreground pebbles scrolling at 1.18x speed
+    ctx.fillStyle = 'rgba(42, 34, 22, 0.52)';
+    for (const s of worldProps.fgStones) {
+      const sx = s.x - camX * 1.18;
+      if (sx < -40 || sx > W + 40) continue;
+      ctx.beginPath();
+      ctx.ellipse(sx, groundY + 18, s.w, s.h, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawValleyMiniMap() {
+    // Sleek compact valley radar bar near the top-bottom center of arena
+    const mw = Math.min(200, W * 0.48);
+    const mh = 8;
+    const mx = (W - mw) * 0.5;
+    const my = H - 15;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 14, 10, 0.65)';
+    ctx.strokeStyle = 'rgba(217, 164, 65, 0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Viewport window indicator
+    const vx = mx + (camX / WORLD_W) * mw;
+    const vw = Math.max(12, (W / WORLD_W) * mw);
+    ctx.fillStyle = 'rgba(244, 234, 210, 0.22)';
+    ctx.fillRect(vx, my + 1, vw, mh - 2);
+
+    // Enemy dots
+    for (const e of enemies) {
+      if (e.state === 'ko') continue;
+      const ex = mx + (e.x / WORLD_W) * mw;
+      ctx.fillStyle = e.type === 'boss' ? '#ff3a2d' : '#f5a142';
+      ctx.beginPath();
+      ctx.arc(ex, my + mh * 0.5, e.type === 'boss' ? 4 : 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Player dot (white/gold)
+    const px = mx + (player.x / WORLD_W) * mw;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#16130e';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(px, my + mh * 0.5, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   function render() {
@@ -1793,8 +2136,8 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       ctx.translate((Math.random() - 0.5) * shakeMag * 1.4, (Math.random() - 0.5) * shakeMag);
     }
 
-    // 1. Pre-rendered Anatolian hillside
-    ctx.drawImage(bgCanvas, 0, 0, W, H);
+    // 1. Multi-layer parallax valley background
+    drawParallaxBackground();
 
     // 2. Ambient floating sunlight dust motes
     ctx.fillStyle = '#f5ecc9';
@@ -1806,7 +2149,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     }
     ctx.globalAlpha = 1;
 
-    // 3. Title screen live stand-off preview with BOTH REAL CUTOUTS!
+    // 3. Title screen live stand-off preview
     if (mode === 'title') {
       const bobP = Math.sin(time * 2.6) * 2.5;
       const bobB = Math.sin(time * 2.1 + 1.1) * 2.5;
@@ -1824,29 +2167,16 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       return;
     }
 
-    // 4. Edge warning arrows when Battal enters from off-screen
+    // 4. World-space rendering (camera translated!)
+    ctx.save();
+    ctx.translate(-camX, 0);
+
+    for (const p of pickups) drawTeaPickup(p);
     for (const e of enemies) {
-      if (e.state === 'ko') continue;
-      if (e.x < 10 || e.x > W - 10) {
-        const isL = e.x < 10;
-        const pulse = 0.55 + Math.sin(time * 18) * 0.45;
-        ctx.save();
-        ctx.globalAlpha = pulse;
-        ctx.fillStyle = e.type === 'boss' ? '#ff3326' : '#ffd86b';
-        ctx.font = '900 30px -apple-system, sans-serif';
-        ctx.textAlign = isL ? 'left' : 'right';
-        ctx.fillText(isL ? '◄' : '►', isL ? 10 : W - 10, groundY - 220 * charScale);
-        ctx.restore();
-      }
+      if (e.x < camX - 240 || e.x > camX + W + 240) continue;
+      drawEnemy(e);
     }
 
-    // 5. Pickups
-    for (const p of pickups) drawTeaPickup(p);
-
-    // 6. Enemies (back layer)
-    for (const e of enemies) drawEnemy(e);
-
-    // 7. Player (foreground crisp!)
     const pBob = player.state === 'walk'
       ? Math.abs(Math.sin(player.walkBobPhase)) * -5
       : Math.sin(time * 3.1) * 1.8;
@@ -1855,10 +2185,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       : (player.state === 'hurt' ? -player.dir * 0.12 : 0);
     drawPlayer(player.x, groundY, charScale, player.dir, player.frame, pBob, pTilt, player.hitFlash > 0 ? 0.72 : 0);
 
-    // 8. Foreground hillside ridge (anchors mid-thigh cutouts cleanly!)
-    drawForegroundRidge();
-
-    // 9. Dust clouds, hit sparks & cinema rings
+    // World-space particles
     for (const pt of particles) {
       const a = Math.max(0, pt.life / pt.maxLife);
       if (pt.type === 'dust') {
@@ -1882,7 +2209,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       }
     }
 
-    // 10. Floating damage & K.O. callouts
+    // World-space float texts
     for (const f of floatTexts) {
       const a = Math.max(0, f.life / f.maxLife);
       ctx.save();
@@ -1897,7 +2224,51 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       ctx.restore();
     }
 
-    // 11. Wave Banner
+    ctx.restore(); // end world camera transform
+
+    // 5. Foreground hillside ridge (faster parallax!)
+    drawForegroundRidge();
+
+    // 6. Valley mini-map bar
+    drawValleyMiniMap();
+
+    // 7. Off-screen warning arrows for Battal Gazi left/right
+    let nearestLeft = Infinity, nearestRight = Infinity;
+    let leftBoss = false, rightBoss = false;
+    for (const e of enemies) {
+      if (e.state === 'ko') continue;
+      if (e.x < camX + 10) {
+        const d = camX - e.x;
+        if (d < nearestLeft) { nearestLeft = d; leftBoss = e.type === 'boss'; }
+      } else if (e.x > camX + W - 10) {
+        const d = e.x - (camX + W);
+        if (d < nearestRight) { nearestRight = d; rightBoss = e.type === 'boss'; }
+      }
+    }
+    const pulse = 0.58 + Math.sin(time * 16) * 0.42;
+    if (nearestLeft < Infinity) {
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = leftBoss ? '#ff3326' : '#ffd86b';
+      ctx.font = '900 28px -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('◄', 10, groundY - 220 * charScale);
+      ctx.restore();
+    }
+    if (nearestRight < Infinity) {
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = rightBoss ? '#ff3326' : '#ffd86b';
+      ctx.font = '900 28px -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('►', W - 10, groundY - 220 * charScale);
+      ctx.restore();
+    }
+
+    // 8. Dubbing speech bubbles (screen-clamped so always readable!)
+    for (const b of speechBubbles) drawSpeechBubble(b);
+
+    // 9. Wave Banner
     if (waveBannerTimer > 0) {
       const a = Math.min(1, waveBannerTimer * 1.4);
       ctx.save();
@@ -1912,7 +2283,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       ctx.restore();
     }
 
-    // 12. Subtle 1970s cinema grain & warm vignette
+    // 10. Subtle 1970s cinema grain & warm vignette
     if (grainPattern) {
       ctx.save();
       ctx.translate((time * 41) % 160, (time * 29) % 160);
@@ -1926,7 +2297,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
 
-    // 13. Impact / hurt screen flash
+    // 11. Screen flash
     if (flashScreenAlpha > 0.01) {
       ctx.fillStyle = flashScreenColor;
       ctx.globalAlpha = flashScreenAlpha;
@@ -1946,7 +2317,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     requestAnimationFrame(loop);
   }
 
-  // --- ROCK-SOLID BUTTON BINDING (WORKS ON IPHONE SAFARI, CHROME IOS, WEBVIEWS & DESKTOP!) ---
+  // --- ROCK-SOLID BUTTON BINDING ---
   function bindTap(el, fn) {
     let lastFire = 0;
     const fire = (e) => {
@@ -1983,8 +2354,15 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     btnMute.textContent = muted ? '🔇' : '🔊';
     if (!muted) initAudio();
   });
+  bindTap(btnDub, () => {
+    dubEnabled = !dubEnabled;
+    btnDub.classList.toggle('off', !dubEnabled);
+    if (!dubEnabled && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  });
 
-  // Seamless sliding D-Pad for left thumb!
+  // Seamless sliding D-Pad
   function updateDpadFromTouches(touches) {
     const rL = btnLeft.getBoundingClientRect();
     const rR = btnRight.getBoundingClientRect();
@@ -1992,7 +2370,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     for (let i = 0; i < touches.length; i++) {
       const tx = touches[i].clientX;
       const ty = touches[i].clientY;
-      // Generous hit area vertically
       if (ty >= Math.min(rL.top, rR.top) - 24 && ty <= Math.max(rL.bottom, rR.bottom) + 24) {
         if (tx >= rL.left - 24 && tx <= rL.right + 10) l = true;
         else if (tx >= rR.left - 10 && tx <= rR.right + 24) r = true;
@@ -2022,7 +2399,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     btnLeft.classList.remove('pressed'); btnRight.classList.remove('pressed');
   });
 
-  // Desktop mouse support on D-pad
   function bindMouseHold(el, key) {
     el.addEventListener('mousedown', (e) => {
       e.preventDefault(); initAudio();
@@ -2035,7 +2411,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   bindMouseHold(btnLeft, 'left');
   bindMouseHold(btnRight, 'right');
 
-  // Action buttons (multi-touch safe!)
   function bindHoldAction(el, onDown, onUp) {
     const down = (e) => {
       if (e && e.cancelable) e.preventDefault();
@@ -2092,7 +2467,6 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     else if (k === 'k' || k === 'x' || k === ' ') { btnCombo.classList.remove('pressed'); }
   });
 
-  // Prevent iOS Safari zoom/scroll during gameplay
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
