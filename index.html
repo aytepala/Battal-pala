@@ -413,6 +413,88 @@
   @media (min-width: 900px) {
     #controlsDock { justify-content: center; gap: 180px; }
   }
+
+  .rec-panel {
+    background: rgba(20, 15, 10, 0.92);
+    border: 2px solid rgba(217, 164, 65, 0.85);
+    border-radius: 18px;
+    padding: 16px;
+    max-width: 360px;
+    width: 100%;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.75);
+    text-align: left;
+  }
+  .rec-panel h2 {
+    margin: 0 0 6px 0;
+    font-size: 18px;
+    color: #ffd77a;
+    text-align: center;
+  }
+  .rec-desc {
+    margin: 0 0 12px 0;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #ddd0b5;
+    text-align: center;
+  }
+  .rec-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(244, 234, 210, 0.14);
+  }
+  .rec-row:last-of-type { border-bottom: none; }
+  .rec-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: #fff2d0;
+    flex: 1 1 auto;
+  }
+  .rec-sub {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    color: #b7a98c;
+  }
+  .rec-btn {
+    border: 1.5px solid rgba(244, 234, 210, 0.4);
+    border-radius: 10px;
+    background: #3a2e20;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 6px 10px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .rec-btn.recording {
+    background: #c62828;
+    border-color: #ffd77a;
+    animation: recPulse 0.7s infinite alternate;
+  }
+  .rec-btn.has {
+    background: #2f5e34;
+    border-color: #8ee096;
+  }
+  @keyframes recPulse {
+    from { filter: brightness(1); }
+    to { filter: brightness(1.35); }
+  }
+  .rec-status {
+    margin: 8px 0 10px 0;
+    font-size: 11px;
+    color: #ffd77a;
+    text-align: center;
+    min-height: 15px;
+  }
+  .rec-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
 </style>
 </head>
 <body>
@@ -438,6 +520,7 @@
       </div>
 
       <div class="hud-right">
+        <button class="icon-btn" id="btnVoiceLab" type="button" aria-label="Optag egne råb">🎙</button>
         <button class="icon-btn" id="btnDub" type="button" aria-label="Dubbing og råb til/fra">💬</button>
         <button class="icon-btn" id="btnMute" type="button" aria-label="Lyd til/fra">🔊</button>
         <button class="icon-btn" id="btnPause" type="button" aria-label="Pause">⏸</button>
@@ -447,7 +530,7 @@
     <!-- START SCREEN (NO UPLOAD, NO STUDIO, 100% READY!) -->
     <div id="startOverlay" class="overlay">
       <div class="title-card">
-        <div class="film-tag">Yeşilçam · Lang Bane & Dubbing</div>
+        <div class="film-tag">Yeşilçam · Lang Bane & 70’er Lyde</div>
         <h1 class="game-title">BATTAL GAZI<br>KAMP</h1>
         <p class="subtitle">
           Gå frit gennem den lange dal fra borgruiner til stenbroen.<br>
@@ -467,6 +550,42 @@
         <h1 class="game-title" style="font-size:26px;margin-bottom:12px;">PAUSE</h1>
         <button id="btnResume" class="cta-btn" type="button" style="margin-bottom:10px;">FORTSÆT KAMP</button>
         <button id="btnRestartPause" class="cta-btn" type="button" style="background:linear-gradient(180deg,#594833,#362b1d);border-color:#d9a441;">START FORFRA</button>
+      </div>
+    </div>
+
+    <!-- OPTIONAL VOICE RECORDER OVERLAY (HIDDEN BY DEFAULT) -->
+    <div id="voiceOverlay" class="overlay hidden">
+      <div class="rec-panel">
+        <h2>🎙 Yeşilçam Dubbing</h2>
+        <p class="rec-desc">
+          Spillet har allerede indbyggede 70'er-lyde.<br>
+          Vil du have <b>din egen stemme</b>? Tryk Optag og råb i mikrofonen (ca. 1,5 sek):
+        </p>
+        <div class="rec-row">
+          <div class="rec-label">"İMDAT!"<span class="rec-sub">Når Battal Gazi taber</span></div>
+          <button class="rec-btn" data-clip="imdat" type="button">Optag</button>
+        </div>
+        <div class="rec-row">
+          <div class="rec-label">"HAYDAAA!"<span class="rec-sub">Ved din 1·2·3 kombo</span></div>
+          <button class="rec-btn" data-clip="haydaa" type="button">Optag</button>
+        </div>
+        <div class="rec-row">
+          <div class="rec-label">"GEL BURAYA!"<span class="rec-sub">Når fjenden kommer ind</span></div>
+          <button class="rec-btn" data-clip="gelburaya" type="button">Optag</button>
+        </div>
+        <div class="rec-row">
+          <div class="rec-label">"BEN BATTAL GAZİ!"<span class="rec-sub">Når bossen kommer</span></div>
+          <button class="rec-btn" data-clip="boss" type="button">Optag</button>
+        </div>
+        <div class="rec-row">
+          <div class="rec-label">"BOŞA GİTTİ!"<span class="rec-sub">Ved perfekt parade</span></div>
+          <button class="rec-btn" data-clip="parry" type="button">Optag</button>
+        </div>
+        <div id="recStatus" class="rec-status">Tip: Brug Safari for bedste tyrkiske stemme & mikrofon.</div>
+        <div class="rec-actions">
+          <button id="btnTestImdat" class="rec-btn" type="button" style="flex:1;">▶ Test "İMDAT!"</button>
+          <button id="btnCloseVoice" class="cta-btn" type="button" style="flex:1;padding:10px;font-size:14px;">LUK</button>
+        </div>
       </div>
     </div>
 
@@ -551,6 +670,11 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   const btnResume = document.getElementById('btnResume');
   const btnRestartPause = document.getElementById('btnRestartPause');
   const btnRetry = document.getElementById('btnRetry');
+  const btnVoiceLab = document.getElementById('btnVoiceLab');
+  const voiceOverlay = document.getElementById('voiceOverlay');
+  const btnCloseVoice = document.getElementById('btnCloseVoice');
+  const btnTestImdat = document.getElementById('btnTestImdat');
+  const recStatus = document.getElementById('recStatus');
   const btnDub = document.getElementById('btnDub');
   const btnMute = document.getElementById('btnMute');
   const btnPause = document.getElementById('btnPause');
@@ -617,19 +741,39 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     }
   }
 
-  // --- WEB AUDIO FOLEY + CLASSIC YEŞİLÇAM DUBBING ENGINE ---
+  // --- WEB AUDIO 1970s YEŞİLÇAM FOLEY, ECHO & DUBBING ENGINE ---
   let audioCtx = null;
+  let echoInput = null;
   let muted = false;
   let dubEnabled = true;
   let noiseBuf = null;
   let lastSpeakTime = 0;
   let trVoice = null;
+  const customClips = {}; // optional user-recorded AudioBuffers or base64 dataURLs
+  const customAudioEls = {};
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('battal_voice_clips_v1') || '{}');
+    if (saved && typeof saved === 'object') {
+      for (const k of Object.keys(saved)) {
+        if (typeof saved[k] === 'string' && saved[k].startsWith('data:audio')) {
+          customClips[k] = saved[k];
+          const a = new Audio(saved[k]);
+          a.preload = 'auto';
+          customAudioEls[k] = a;
+        }
+      }
+    }
+  } catch (e) {}
 
   function loadTurkishVoice() {
     try {
       if (!('speechSynthesis' in window)) return;
       const voices = window.speechSynthesis.getVoices() || [];
-      trVoice = voices.find(v => (v.lang || '').toLowerCase().startsWith('tr')) || null;
+      // Prefer Yelda (Apple's classic Turkish voice on iPhone) or any tr-TR voice
+      trVoice = voices.find(v => /yelda/i.test(v.name || '')) ||
+                voices.find(v => (v.lang || '').toLowerCase() === 'tr-tr') ||
+                voices.find(v => (v.lang || '').toLowerCase().startsWith('tr')) || null;
     } catch (e) {}
   }
   if ('speechSynthesis' in window) {
@@ -645,9 +789,27 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       if (!audioCtx) {
         audioCtx = new AC();
         const sr = audioCtx.sampleRate;
-        noiseBuf = audioCtx.createBuffer(1, Math.floor(sr * 0.6), sr);
+        noiseBuf = audioCtx.createBuffer(1, Math.floor(sr * 0.7), sr);
         const ch = noiseBuf.getChannelData(0);
         for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+
+        // Classic Yeşilçam canyon/hall slapback echo bus!
+        const delay = audioCtx.createDelay(0.5);
+        delay.delayTime.value = 0.145;
+        const fb = audioCtx.createGain();
+        fb.gain.value = 0.28;
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2400;
+        const wet = audioCtx.createGain();
+        wet.gain.value = 0.34;
+        echoInput = audioCtx.createGain();
+        echoInput.connect(delay);
+        delay.connect(lp);
+        lp.connect(fb);
+        fb.connect(delay);
+        lp.connect(wet);
+        wet.connect(audioCtx.destination);
       }
       if (audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
@@ -655,107 +817,171 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     } catch (e) {}
   }
 
-  // Classic retro film-shout formant synth fallback (guarantees punchy voice-like energy on iOS!)
-  function playRetroShout(kind = 'hero') {
+  // Play vowel-shaped 1970s Yeşilçam shout ("imdat", "haydaa", "aaah", "boss")
+  function playFormantPhrase(steps, basePitch, durTotal, vol = 0.22, useEcho = true) {
     if (muted || !audioCtx) return;
     try {
-      const t = audioCtx.currentTime;
+      const t0 = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
-      const filt = audioCtx.createBiquadFilter();
-      const g = audioCtx.createGain();
+      const osc2 = audioCtx.createOscillator();
       osc.type = 'sawtooth';
-      filt.type = 'bandpass';
-      filt.Q.value = 3.2;
+      osc2.type = 'triangle';
+      const f1 = audioCtx.createBiquadFilter();
+      const f2 = audioCtx.createBiquadFilter();
+      f1.type = 'bandpass'; f1.Q.value = 4.2;
+      f2.type = 'bandpass'; f2.Q.value = 5.0;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.025);
+      g.gain.setValueAtTime(vol * 0.9, t0 + Math.max(0.04, durTotal - 0.08));
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + durTotal);
 
-      if (kind === 'hero') {
-        osc.frequency.setValueAtTime(195, t);
-        osc.frequency.exponentialRampToValueAtTime(310, t + 0.08);
-        osc.frequency.exponentialRampToValueAtTime(145, t + 0.22);
-        filt.frequency.setValueAtTime(920, t);
-        filt.frequency.linearRampToValueAtTime(1450, t + 0.09);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.16, t + 0.025);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-        osc.connect(filt).connect(g).connect(audioCtx.destination);
-        osc.start(t); osc.stop(t + 0.26);
-      } else if (kind === 'boss') {
-        osc.frequency.setValueAtTime(115, t);
-        osc.frequency.exponentialRampToValueAtTime(72, t + 0.36);
-        filt.frequency.setValueAtTime(620, t);
-        filt.frequency.linearRampToValueAtTime(420, t + 0.32);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.22, t + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
-        osc.connect(filt).connect(g).connect(audioCtx.destination);
-        osc.start(t); osc.stop(t + 0.4);
-      } else if (kind === 'ko') {
-        osc.frequency.setValueAtTime(280, t);
-        osc.frequency.exponentialRampToValueAtTime(95, t + 0.32);
-        filt.frequency.setValueAtTime(1150, t);
-        filt.frequency.linearRampToValueAtTime(480, t + 0.3);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.15, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-        osc.connect(filt).connect(g).connect(audioCtx.destination);
-        osc.start(t); osc.stop(t + 0.36);
-      } else {
-        // enemy shout
-        osc.frequency.setValueAtTime(165, t);
-        osc.frequency.exponentialRampToValueAtTime(125, t + 0.2);
-        filt.frequency.setValueAtTime(760, t);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.12, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-        osc.connect(filt).connect(g).connect(audioCtx.destination);
-        osc.start(t); osc.stop(t + 0.24);
+      let cur = t0;
+      for (const s of steps) {
+        const dt = s.d;
+        osc.frequency.linearRampToValueAtTime(basePitch * s.p, cur + dt * 0.7);
+        osc2.frequency.linearRampToValueAtTime(basePitch * s.p * 0.5, cur + dt * 0.7);
+        f1.frequency.linearRampToValueAtTime(s.f1, cur + dt * 0.4);
+        f2.frequency.linearRampToValueAtTime(s.f2, cur + dt * 0.4);
+        cur += dt;
       }
+
+      const mix = audioCtx.createGain();
+      mix.gain.value = 0.65;
+      osc.connect(mix);
+      osc2.connect(mix);
+      mix.connect(f1);
+      mix.connect(f2);
+      f1.connect(g);
+      f2.connect(g);
+      g.connect(audioCtx.destination);
+      if (useEcho && echoInput) g.connect(echoInput);
+
+      osc.start(t0); osc2.start(t0);
+      osc.stop(t0 + durTotal + 0.04); osc2.stop(t0 + durTotal + 0.04);
     } catch (e) {}
+  }
+
+  function playRetroShout(kind = 'hero') {
+    if (muted || !audioCtx) return;
+    if (kind === 'imdat') {
+      // Two-syllable urgent "İM-DAA-AT!" vowel curve
+      playFormantPhrase([
+        { d: 0.14, p: 1.18, f1: 310, f2: 2250 }, // İ-
+        { d: 0.05, p: 1.05, f1: 260, f2: 1100 }, // -m-
+        { d: 0.28, p: 1.42, f1: 760, f2: 1280 }, // -DAA-
+        { d: 0.12, p: 0.85, f1: 520, f2: 1050 }  // -t!
+      ], 225, 0.59, 0.22, true);
+    } else if (kind === 'haydaa') {
+      // Energetic "HAY-DAAA!"
+      playFormantPhrase([
+        { d: 0.11, p: 1.12, f1: 720, f2: 1450 },
+        { d: 0.12, p: 1.38, f1: 420, f2: 2100 },
+        { d: 0.26, p: 1.02, f1: 780, f2: 1220 }
+      ], 185, 0.49, 0.24, true);
+    } else if (kind === 'boss') {
+      // Deep echoing Battal Gazi roar
+      playFormantPhrase([
+        { d: 0.18, p: 1.08, f1: 460, f2: 1150 },
+        { d: 0.18, p: 0.92, f1: 680, f2: 1120 },
+        { d: 0.22, p: 0.72, f1: 380, f2: 900 }
+      ], 112, 0.58, 0.28, true);
+    } else if (kind === 'ko') {
+      // Classic falling "AAAAAH!"
+      playFormantPhrase([
+        { d: 0.12, p: 1.35, f1: 760, f2: 1320 },
+        { d: 0.34, p: 0.62, f1: 640, f2: 1050 }
+      ], 235, 0.46, 0.2, true);
+    } else if (kind === 'hero') {
+      // Quick martial arts "HA!"
+      playFormantPhrase([
+        { d: 0.08, p: 1.45, f1: 780, f2: 1400 },
+        { d: 0.13, p: 0.92, f1: 620, f2: 1180 }
+      ], 195, 0.21, 0.2, true);
+    } else {
+      playFormantPhrase([
+        { d: 0.1, p: 1.12, f1: 620, f2: 1380 },
+        { d: 0.16, p: 0.88, f1: 500, f2: 1100 }
+      ], 160, 0.26, 0.18, true);
+    }
+  }
+
+  function playCustomClip(clipKey) {
+    const el = customAudioEls[clipKey];
+    if (!el || muted || !dubEnabled) return false;
+    try {
+      el.currentTime = 0;
+      el.play().catch(() => {});
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   function speakDub(text, opts = {}) {
     if (!dubEnabled || muted) return;
     const now = performance.now();
-    // Prevent overlapping spam
-    if (now - lastSpeakTime < (opts.minGap || 520)) return;
+    if (!opts.force && now - lastSpeakTime < (opts.minGap || 500)) return;
     lastSpeakTime = now;
 
-    playRetroShout(opts.kind || 'hero');
+    // 1. If the user recorded their own real voice for this clip, play that first!
+    if (opts.clipKey && playCustomClip(opts.clipKey)) return;
 
+    // 2. Try Turkish TTS if available (uses classic Apple Yelda on iPhone!)
+    let spokeTTS = false;
     try {
       if ('speechSynthesis' in window) {
         const clean = text.replace(/[!?.·]/g, '').trim();
         const u = new SpeechSynthesisUtterance(clean);
-        if (trVoice) u.voice = trVoice;
-        u.lang = trVoice ? trVoice.lang : 'tr-TR';
-        u.rate = opts.rate || 1.18;
-        u.pitch = opts.pitch || 0.88;
-        u.volume = opts.volume || 0.85;
-        if (opts.cancel !== false) {
+        if (trVoice) {
+          u.voice = trVoice;
+          u.lang = trVoice.lang;
+          u.rate = opts.rate || 1.12;
+          u.pitch = opts.pitch || 0.86;
+          u.volume = opts.volume || 0.92;
           window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+          spokeTTS = true;
         }
-        window.speechSynthesis.speak(u);
       }
     } catch (e) {}
+
+    // 3. Always layer iconic echoing Yeşilçam formant shout when no TR voice is installed (or for dramatic boss/combo hits!)
+    if (!spokeTTS || opts.layerSynth) {
+      playRetroShout(opts.kind || 'hero');
+    }
   }
 
-  function playWhoosh(pitch = 700, dur = 0.09) {
+  function playWhoosh(pitch = 780, dur = 0.11) {
     if (muted || !audioCtx || !noiseBuf) return;
     try {
+      // Classic Yeşilçam air-whistle "VİYUUUV" whip!
       const t = audioCtx.currentTime;
       const src = audioCtx.createBufferSource();
       src.buffer = noiseBuf;
       const filt = audioCtx.createBiquadFilter();
       filt.type = 'bandpass';
-      filt.frequency.setValueAtTime(pitch * 1.4, t);
-      filt.frequency.exponentialRampToValueAtTime(pitch * 0.4, t + dur);
-      filt.Q.value = 1.6;
+      filt.frequency.setValueAtTime(pitch * 1.9, t);
+      filt.frequency.exponentialRampToValueAtTime(pitch * 0.32, t + dur);
+      filt.Q.value = 2.4;
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.16, t + 0.015);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.018);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       src.connect(filt).connect(g).connect(audioCtx.destination);
-      src.start(t);
-      src.stop(t + dur + 0.02);
+      src.start(t); src.stop(t + dur + 0.03);
+
+      // Subtle whistle harmonic
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(pitch * 1.25, t);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.38, t + dur);
+      const og = audioCtx.createGain();
+      og.gain.setValueAtTime(0.001, t);
+      og.gain.linearRampToValueAtTime(0.055, t + 0.015);
+      og.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(og).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
     } catch (e) {}
   }
 
@@ -763,30 +989,32 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     if (muted || !audioCtx || !noiseBuf) return;
     try {
       const t = audioCtx.currentTime;
+      // 1. Deep cinema body thud ("GÜM!")
       const osc = audioCtx.createOscillator();
       osc.type = 'triangle';
-      const base = power >= 1.5 ? 115 : 145;
+      const base = power >= 1.5 ? 120 : 155;
       osc.frequency.setValueAtTime(base, t);
-      osc.frequency.exponentialRampToValueAtTime(34, t + 0.14 * power);
+      osc.frequency.exponentialRampToValueAtTime(32, t + 0.16 * power);
       const og = audioCtx.createGain();
-      og.gain.setValueAtTime(Math.min(0.55, 0.34 * power), t);
-      og.gain.exponentialRampToValueAtTime(0.001, t + 0.16 * power);
+      og.gain.setValueAtTime(Math.min(0.62, 0.38 * power), t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.18 * power);
       osc.connect(og).connect(audioCtx.destination);
-      osc.start(t);
-      osc.stop(t + 0.18 * power);
+      if (echoInput && power >= 1.2) og.connect(echoInput);
+      osc.start(t); osc.stop(t + 0.2 * power);
 
+      // 2. Iconic 1970s Yeşilçam "ŞAAAK!" echoing slap crack!
       const src = audioCtx.createBufferSource();
       src.buffer = noiseBuf;
       const f = audioCtx.createBiquadFilter();
       f.type = 'bandpass';
-      f.frequency.setValueAtTime(power >= 1.5 ? 1400 : 1900, t);
-      f.Q.value = 0.85;
+      f.frequency.setValueAtTime(power >= 1.5 ? 1650 : 2250, t);
+      f.Q.value = 1.05;
       const ng = audioCtx.createGain();
-      ng.gain.setValueAtTime(Math.min(0.45, 0.28 * power), t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.08 * power);
+      ng.gain.setValueAtTime(Math.min(0.58, 0.36 * power), t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.075 * power);
       src.connect(f).connect(ng).connect(audioCtx.destination);
-      src.start(t);
-      src.stop(t + 0.1 * power);
+      if (echoInput) ng.connect(echoInput);
+      src.start(t); src.stop(t + 0.1 * power);
     } catch (e) {}
   }
 
@@ -796,25 +1024,24 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       const t = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       osc.type = perfect ? 'sine' : 'square';
-      osc.frequency.setValueAtTime(perfect ? 880 : 280, t);
-      osc.frequency.exponentialRampToValueAtTime(perfect ? 440 : 120, t + (perfect ? 0.26 : 0.09));
+      osc.frequency.setValueAtTime(perfect ? 980 : 300, t);
+      osc.frequency.exponentialRampToValueAtTime(perfect ? 460 : 120, t + (perfect ? 0.28 : 0.09));
       const g = audioCtx.createGain();
-      g.gain.setValueAtTime(perfect ? 0.24 : 0.12, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + (perfect ? 0.28 : 0.1));
+      g.gain.setValueAtTime(perfect ? 0.26 : 0.13, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (perfect ? 0.3 : 0.1));
       osc.connect(g).connect(audioCtx.destination);
-      osc.start(t);
-      osc.stop(t + 0.3);
+      if (echoInput && perfect) g.connect(echoInput);
+      osc.start(t); osc.stop(t + 0.32);
       if (perfect) {
         const o2 = audioCtx.createOscillator();
         o2.type = 'triangle';
-        o2.frequency.setValueAtTime(1320, t);
-        o2.frequency.exponentialRampToValueAtTime(660, t + 0.22);
+        o2.frequency.setValueAtTime(1480, t);
+        o2.frequency.exponentialRampToValueAtTime(740, t + 0.24);
         const g2 = audioCtx.createGain();
-        g2.gain.setValueAtTime(0.14, t);
-        g2.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        g2.gain.setValueAtTime(0.15, t);
+        g2.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
         o2.connect(g2).connect(audioCtx.destination);
-        o2.start(t);
-        o2.stop(t + 0.26);
+        o2.start(t); o2.stop(t + 0.28);
       }
     } catch (e) {}
   }
@@ -825,14 +1052,13 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
       const t = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(150, t);
+      osc.frequency.setValueAtTime(160, t);
       osc.frequency.exponentialRampToValueAtTime(48, t + 0.18);
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(0.24, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
       osc.connect(g).connect(audioCtx.destination);
-      osc.start(t);
-      osc.stop(t + 0.22);
+      osc.start(t); osc.stop(t + 0.22);
     } catch (e) {}
   }
 
@@ -840,18 +1066,38 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     if (muted || !audioCtx) return;
     try {
       const t = audioCtx.currentTime;
+      // Dramatic Anatolian davul drum hit
       const hits = isBoss ? [0, 0.22, 0.42] : [0, 0.18];
       for (const off of hits) {
         const osc = audioCtx.createOscillator();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(isBoss ? 92 : 120, t + off);
-        osc.frequency.exponentialRampToValueAtTime(38, t + off + 0.24);
+        osc.frequency.exponentialRampToValueAtTime(36, t + off + 0.26);
         const g = audioCtx.createGain();
-        g.gain.setValueAtTime(0.26, t + off);
-        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.28);
+        g.gain.setValueAtTime(0.3, t + off);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.3);
         osc.connect(g).connect(audioCtx.destination);
-        osc.start(t + off);
-        osc.stop(t + off + 0.3);
+        if (echoInput) g.connect(echoInput);
+        osc.start(t + off); osc.stop(t + off + 0.32);
+      }
+      // Classic Phrygian Turkish brass/zurna stinger on Boss wave!
+      if (isBoss) {
+        const notes = [220, 233.08, 277.18, 220]; // A - Bb - C# - A (Hicaz / dramatic Yeşilçam!)
+        notes.forEach((freq, i) => {
+          const o = audioCtx.createOscillator();
+          o.type = 'sawtooth';
+          const fl = audioCtx.createBiquadFilter();
+          fl.type = 'lowpass'; fl.frequency.value = 1350;
+          const ng = audioCtx.createGain();
+          const st = t + 0.12 + i * 0.14;
+          o.frequency.setValueAtTime(freq, st);
+          ng.gain.setValueAtTime(0.001, st);
+          ng.gain.linearRampToValueAtTime(0.11, st + 0.02);
+          ng.gain.exponentialRampToValueAtTime(0.001, st + 0.22);
+          o.connect(fl).connect(ng).connect(audioCtx.destination);
+          if (echoInput) ng.connect(echoInput);
+          o.start(st); o.stop(st + 0.24);
+        });
       }
     } catch (e) {}
   }
@@ -868,8 +1114,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         g.gain.setValueAtTime(0.14, t + i * 0.06);
         g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.22);
         osc.connect(g).connect(audioCtx.destination);
-        osc.start(t + i * 0.06);
-        osc.stop(t + i * 0.06 + 0.24);
+        osc.start(t + i * 0.06); osc.stop(t + i * 0.06 + 0.24);
       });
     } catch (e) {}
   }
@@ -878,10 +1123,10 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   const DUB_LINES = {
     enemyEnter: ['GEL BURAYA!', 'YETER!', 'KAÇMA!', 'BURADAYIM!', 'DUR BAKALIM!'],
     bossEnter:  ['BEN BATTAL GAZİ!', 'ŞİMDİ GÖRÜRSÜN!', 'CESARETİN VARSA GEL!'],
-    playerJab:  ['HA!', 'AL!', 'HOP!', 'AL SANA!'],
+    playerJab:  ['HA!', 'AL!', 'HOP!', 'ŞAK!'],
     playerCombo:['HAYDAAA!', 'YETER ARTIK!', 'GÜÜM!'],
     parry:      ['BOŞA GİTTİ!', 'YEMEM!', 'OLMAZ!'],
-    enemyKO:    ['AAAAH!', 'EYVAH!', 'OF BE!', 'İMDAT!'],
+    enemyKO:    ['İMDAT!', 'İMDAT!', 'AAAAH!', 'EYVAH!', 'OF BE!'],
     waveWin:    ['SONRAKİ GELSİN!', 'KOLAYDI!', 'TAMAMDIR!'],
     tea:        ['OHH ÇAY!', 'SICAK ÇAY!']
   };
@@ -890,7 +1135,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
   // --- LAYOUT, CAMERA & WORLD PROPS ---
   let W = 800, H = 500, DPR = 1;
   let groundY = 440;
-  let charScale = 0.72;
+  let charScale = 0.48;
   let camX = 0; // Left edge of viewport in world coordinates [0 .. WORLD_W - W]
 
   // Deterministic world props for clear sense of walking & scrolling!
@@ -937,9 +1182,10 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     canvas.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-    groundY = Math.round(H * 0.935);
-    const targetFighterH = Math.min(H * 0.64, W * 0.76);
-    charScale = Math.max(0.42, Math.min(1.05, targetFighterH / 412));
+    groundY = Math.round(H * 0.92);
+    // Balanced side-scrolling brawler ratio: gives room for both fighters and the valley!
+    const targetFighterH = Math.min(H * 0.46, W * 0.48);
+    charScale = Math.max(0.30, Math.min(0.70, targetFighterH / 412));
 
     clampCamera(true);
   }
@@ -1233,7 +1479,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     if (type === 'combo') {
       const line = pick(DUB_LINES.playerCombo);
       addSpeechBubble(player.x, 380 * charScale, line, 'gold', 1.05, player);
-      speakDub(line, { kind: 'hero', rate: 1.22, pitch: 0.9, minGap: 350 });
+      speakDub(line, { kind: 'haydaa', clipKey: 'haydaa', rate: 1.2, pitch: 0.9, minGap: 320, layerSynth: true });
     } else if (Math.random() < 0.55) {
       const line = pick(DUB_LINES.playerJab);
       addSpeechBubble(player.x, 375 * charScale, line, 'hero', 0.65, player);
@@ -1350,7 +1596,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     addFloatText(e.x, groundY - 290 * charScale, e.type === 'boss' ? 'BOSS K.O.!' : 'K.O.!', '#ffd86b', e.type === 'boss' ? 28 : 22);
     const koLine = pick(DUB_LINES.enemyKO);
     addSpeechBubble(e.x, 330 * charScale * e.scale, koLine, e.type === 'boss' ? 'boss' : 'enemy', 1.1, null);
-    speakDub(koLine, { kind: 'ko', rate: 1.05, pitch: 0.72, minGap: 320 });
+    const isImdat = koLine.includes('İMDAT'); speakDub(koLine, { kind: isImdat ? 'imdat' : 'ko', clipKey: isImdat ? 'imdat' : null, rate: 1.12, pitch: isImdat ? 1.12 : 0.74, minGap: 280, layerSynth: isImdat });
     spawnDustBurst(e.x, groundY - 30, 14, pushDir);
     if (e.type === 'boss' || (player.hp < 85 && Math.random() < 0.28)) {
       pickups.push({
@@ -1376,7 +1622,7 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         addFloatText(player.x, groundY - 320 * charScale, 'PERFEKT PARADE!', '#ffd86b', 22);
         const pLine = pick(DUB_LINES.parry);
         addSpeechBubble(player.x, 390 * charScale, pLine, 'gold', 1.05, player);
-        speakDub(pLine, { kind: 'hero', rate: 1.25, pitch: 1.0, minGap: 300 });
+        speakDub(pLine, { kind: 'hero', clipKey: 'parry', rate: 1.22, pitch: 0.98, minGap: 280 });
         score += 50;
         for (const e of enemies) {
           if (e.state === 'attack' || e.state === 'windup') {
@@ -1564,11 +1810,11 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
         if (e.type === 'boss') {
           const bLine = pick(DUB_LINES.bossEnter);
           addSpeechBubble(e.x, 385 * charScale * e.scale, bLine, 'boss', 1.75, e);
-          speakDub(bLine, { kind: 'boss', rate: 0.95, pitch: 0.65, minGap: 200 });
+          speakDub(bLine, { kind: 'boss', clipKey: 'boss', rate: 0.9, pitch: 0.64, minGap: 200, layerSynth: true });
         } else if (Math.random() < 0.65) {
           const eLine = pick(DUB_LINES.enemyEnter);
           addSpeechBubble(e.x, 372 * charScale * e.scale, eLine, 'enemy', 1.25, e);
-          speakDub(eLine, { kind: 'enemy', rate: 1.15, pitch: 0.78, minGap: 900 });
+          speakDub(eLine, { kind: 'enemy', clipKey: 'gelburaya', rate: 1.12, pitch: 0.78, minGap: 820 });
         }
       }
 
@@ -2360,6 +2606,115 @@ const BAKED = {"player":{"idle":"data:image/webp;base64,UklGRiYWAABXRUJQVlA4WAoA
     if (!dubEnabled && 'speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
+  });
+
+  // Optional 1-click microphone recorder for real user Yeşilçam shouts!
+  let prevModeBeforeVoice = 'play';
+  let activeRecorder = null;
+  let activeRecChunks = [];
+  let activeRecKey = null;
+  let activeRecBtn = null;
+
+  function refreshRecButtons() {
+    document.querySelectorAll('.rec-btn[data-clip]').forEach(btn => {
+      const k = btn.getAttribute('data-clip');
+      if (customClips[k]) {
+        btn.classList.add('has');
+        btn.textContent = '✓ Optag igen';
+      } else {
+        btn.classList.remove('has');
+        btn.textContent = 'Optag';
+      }
+    });
+  }
+
+  bindTap(btnVoiceLab, () => {
+    initAudio();
+    prevModeBeforeVoice = mode;
+    if (mode === 'play') mode = 'pause';
+    refreshRecButtons();
+    recStatus.textContent = trVoice
+      ? `Tyrkisk stemme fundet: ${trVoice.name}`
+      : 'Ingen tyrkisk iOS-stemme – bruger retro synth + dine evt. optagelser.';
+    voiceOverlay.classList.remove('hidden');
+  });
+
+  bindTap(btnCloseVoice, () => {
+    voiceOverlay.classList.add('hidden');
+    if (prevModeBeforeVoice === 'play' && pauseOverlay.classList.contains('hidden')) {
+      mode = 'play';
+    }
+  });
+
+  bindTap(btnTestImdat, () => {
+    initAudio();
+    speakDub('İMDAT!', { kind: 'imdat', clipKey: 'imdat', rate: 1.12, pitch: 1.12, force: true, layerSynth: true });
+    recStatus.textContent = 'Afspiller "İMDAT!"...';
+  });
+
+  document.querySelectorAll('.rec-btn[data-clip]').forEach(btn => {
+    bindTap(btn, async () => {
+      initAudio();
+      const key = btn.getAttribute('data-clip');
+      // If already recording this button, stop it
+      if (activeRecorder && activeRecKey === key) {
+        try { activeRecorder.stop(); } catch (e) {}
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        recStatus.textContent = 'Mikrofon understøttes ikke i denne visning. Åbn linket i Safari.';
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        activeRecChunks = [];
+        activeRecKey = key;
+        activeRecBtn = btn;
+        const mime = (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/mp4'))
+          ? 'audio/mp4'
+          : ((window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm')) ? 'audio/webm' : '');
+        activeRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        btn.classList.add('recording');
+        btn.textContent = '● Stop';
+        recStatus.textContent = `Optager "${key.toUpperCase()}"... råb nu!`;
+
+        activeRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) activeRecChunks.push(ev.data);
+        };
+        activeRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(activeRecChunks, { type: activeRecorder.mimeType || 'audio/mp4' });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const url = reader.result;
+            customClips[key] = url;
+            const a = new Audio(url);
+            a.preload = 'auto';
+            customAudioEls[key] = a;
+            try {
+              const saveObj = {};
+              for (const k of Object.keys(customClips)) saveObj[k] = customClips[k];
+              localStorage.setItem('battal_voice_clips_v1', JSON.stringify(saveObj));
+            } catch (e) {}
+            if (activeRecBtn) activeRecBtn.classList.remove('recording');
+            activeRecorder = null; activeRecKey = null; activeRecBtn = null;
+            refreshRecButtons();
+            recStatus.textContent = `✓ Gemt! Afspiller din optagelse...`;
+            playCustomClip(key);
+          };
+          reader.readAsDataURL(blob);
+        };
+        activeRecorder.start();
+        // Auto-stop after 2.1s so clips stay snappy
+        setTimeout(() => {
+          if (activeRecorder && activeRecorder.state === 'recording' && activeRecKey === key) {
+            try { activeRecorder.stop(); } catch (e) {}
+          }
+        }, 2100);
+      } catch (e) {
+        recStatus.textContent = 'Kunne ikke få adgang til mikrofonen. Giv tilladelse i Safari.';
+      }
+    });
   });
 
   // Seamless sliding D-Pad
